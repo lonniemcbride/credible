@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ScholarLens — Research Assistant</title>
+    <title>Credible — Primary Source Research Assistant</title>
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -16,7 +16,7 @@
                         <circle cx="14" cy="14" r="13" stroke="currentColor" stroke-width="2"/>
                         <path d="M8 14l4 4 8-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
-                    <span class="logo-text">ScholarLens</span>
+                    <span class="logo-text">Credible</span>
                 </div>
             </div>
             <nav class="sidebar-nav">
@@ -71,7 +71,7 @@
             <section id="view-discover" class="view active">
                 <div class="view-header">
                     <h1>Discover Sources</h1>
-                    <p class="subtitle">Search academic databases for primary source documentation</p>
+                    <p class="subtitle">Search peer-reviewed academic databases for verified primary sources</p>
                 </div>
                 <div class="search-container">
                     <div class="search-bar">
@@ -86,9 +86,11 @@
                             <label>Source</label>
                             <select id="filter-source">
                                 <option value="all">All Databases</option>
-                                <option value="crossref">CrossRef</option>
+                                <option value="crossref">CrossRef (Scholarly)</option>
                                 <option value="semantic">Semantic Scholar</option>
                                 <option value="openalex">OpenAlex</option>
+                                <option value="pubmed">PubMed (NIH/Gov)</option>
+                                <option value="europepmc">Europe PMC (Intl.)</option>
                             </select>
                         </div>
                         <div class="filter-group">
@@ -114,6 +116,7 @@
                             <label>Sort By</label>
                             <select id="filter-sort">
                                 <option value="relevance">Relevance</option>
+                                <option value="credibility">Credibility Score</option>
                                 <option value="cited">Most Cited</option>
                                 <option value="recent">Most Recent</option>
                             </select>
@@ -125,8 +128,8 @@
                         <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
                             <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
                         </svg>
-                        <h3>Search for Research Sources</h3>
-                        <p>Enter a topic to discover primary source documentation from academic databases including CrossRef, Semantic Scholar, and OpenAlex.</p>
+                        <h3>Search for Verified Primary Sources</h3>
+                        <p>Enter a topic to discover peer-reviewed academic literature, government publications, and institutional research from CrossRef, Semantic Scholar, OpenAlex, PubMed, and Europe PMC. All results are verified against credibility standards.</p>
                     </div>
                 </div>
             </section>
