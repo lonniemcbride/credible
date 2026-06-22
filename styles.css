@@ -1237,3 +1237,23 @@ select {
 .library-card-meta strong {
     color: var(--accent);
 }
+
+
+/* === Pagination === */
+.pagination {
+    width: 100%;
+}
+
+.pagination button {
+    min-width: 36px;
+    text-align: center;
+}
+
+.pagination button:disabled {
+    opacity: 1;
+    cursor: default;
+}
+
+.pagination button[data-page]:hover {
+    transform: translateY(-1px);
+}

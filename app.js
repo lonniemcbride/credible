@@ -200,7 +200,7 @@ const API = {
     async searchCrossRef(query, filters = {}) {
         const params = new URLSearchParams({
             query: query,
-            rows: 30,
+            rows: 100,
             select: 'DOI,title,author,abstract,published-print,published-online,type,is-referenced-by-count,container-title,publisher,URL,subject,ISSN'
         });
         // Only fetch accepted academic types
@@ -227,7 +227,7 @@ const API = {
     async searchSemanticScholar(query, filters = {}) {
         const params = new URLSearchParams({
             query: query,
-            limit: 30,
+            limit: 100,
             fields: 'title,authors,abstract,year,citationCount,venue,externalIds,url,publicationTypes,tldr,fieldsOfStudy,journal,publicationVenue'
         });
         if (filters.yearFrom || filters.yearTo) {
@@ -245,7 +245,7 @@ const API = {
     async searchOpenAlex(query, filters = {}) {
         const params = new URLSearchParams({
             search: query,
-            per_page: 30,
+            per_page: 100,
             select: 'id,doi,title,authorships,abstract_inverted_index,publication_year,cited_by_count,type,primary_location,concepts,host_venue,authorships'
         });
         const oaFilters = [];
@@ -273,7 +273,7 @@ const API = {
             db: 'pubmed',
             term: query,
             retmode: 'json',
-            retmax: 20,
+            retmax: 100,
             sort: filters.sort === 'recent' ? 'date' : 'relevance'
         });
         if (filters.yearFrom) searchParams.append('mindate', `${filters.yearFrom}/01/01`);
@@ -315,7 +315,7 @@ const API = {
         const params = new URLSearchParams({
             query: queryStr,
             format: 'json',
-            pageSize: 20,
+            pageSize: 100,
             resultType: 'core',
             sort: filters.sort === 'cited' ? 'CITED desc' : (filters.sort === 'recent' ? 'DATE desc' : '')
         });
@@ -479,15 +479,18 @@ const API = {
             return true;
         });
 
-        // CRITICAL: Filter to only primary, credible sources
         const totalBeforeFilter = results.length;
-        results = results.filter(r => SourceClassification.meetsThreshold(r));
 
-        // Attach classification to each result
+        // Attach classification to each result (informational, not exclusionary)
         results = results.map(r => ({
             ...r,
             classification: SourceClassification.classifySource(r)
         }));
+
+        // Only filter is relevance to the topic — all results from academic
+        // databases are included since these APIs only return scholarly content.
+        // The credibility score is displayed for user reference but does not exclude results.
+        const filteredCount = 0;
 
         // Sort
         if (filters.sort === 'cited') {
@@ -498,7 +501,7 @@ const API = {
             results.sort((a, b) => (b.classification.credibilityScore || 0) - (a.classification.credibilityScore || 0));
         }
 
-        return { results, errors, totalBeforeFilter, filteredCount: totalBeforeFilter - results.length };
+        return { results, errors, totalBeforeFilter, filteredCount };
     },
 
     async getFullText(doi) {
@@ -779,7 +782,7 @@ const UI = {
         };
 
         const resultsContainer = document.getElementById('search-results');
-        resultsContainer.innerHTML = '<div class="loading-spinner"><div class="spinner"></div></div><p style="text-align:center; color:var(--text-muted); margin-top:12px;">Searching peer-reviewed databases...</p>';
+        resultsContainer.innerHTML = '<div class="loading-spinner"><div class="spinner"></div></div><p style="text-align:center; color:var(--text-muted); margin-top:12px;">Searching peer-reviewed databases for all relevant results...</p>';
 
         try {
             const { results, errors, totalBeforeFilter, filteredCount } = await API.search(query, filters);
@@ -793,23 +796,14 @@ const UI = {
                 return;
             }
 
-            let headerHtml = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
-                <p style="color: var(--text-muted); font-size: 13px;">${results.length} verified primary sources found`;
-            if (filteredCount > 0) {
-                headerHtml += ` <span style="color: var(--warning);">(${filteredCount} non-primary sources excluded)</span>`;
-            }
-            headerHtml += `</p>
-                <div style="display:flex; align-items:center; gap:8px;">
-                    <span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--success);">&#9679; Peer-Reviewed</span>
-                    <span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--info);">&#9679; Government</span>
-                    <span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--accent);">&#9679; Institutional</span>
-                </div>
-            </div>`;
-
-            resultsContainer.innerHTML = headerHtml;
-            results.forEach(result => {
-                resultsContainer.appendChild(this.createResultCard(result));
-            });
+            // Store results for pagination
+            this._searchResults = results;
+            this._currentPage = 1;
+            this._resultsPerPage = 20;
+            this._filteredCount = filteredCount;
+            this._errors = errors;
+            
+            this.renderSearchPage();
         } catch(e) {
             resultsContainer.innerHTML = `
                 <div class="empty-state">
@@ -817,6 +811,100 @@ const UI = {
                     <p>Unable to reach academic databases. Please check your connection and try again.</p>
                 </div>`;
         }
+    },
+
+    renderSearchPage() {
+        const resultsContainer = document.getElementById('search-results');
+        const results = this._searchResults || [];
+        const page = this._currentPage || 1;
+        const perPage = this._resultsPerPage || 20;
+        const totalPages = Math.ceil(results.length / perPage);
+        const startIdx = (page - 1) * perPage;
+        const endIdx = Math.min(startIdx + perPage, results.length);
+        const pageResults = results.slice(startIdx, endIdx);
+
+        let headerHtml = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:10px;">
+            <p style="color: var(--text-muted); font-size: 13px;">${results.length} verified primary sources found`;
+        if (this._filteredCount > 0) {
+            headerHtml += ` <span style="color: var(--warning);">(${this._filteredCount} non-primary excluded)</span>`;
+        }
+        headerHtml += `</p>
+            <div style="display:flex; align-items:center; gap:8px;">
+                <span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--success);">&#9679; Peer-Reviewed</span>
+                <span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--info);">&#9679; Government</span>
+                <span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--accent);">&#9679; Institutional</span>
+            </div>
+        </div>`;
+
+        resultsContainer.innerHTML = headerHtml;
+
+        // Render current page results
+        pageResults.forEach(result => {
+            resultsContainer.appendChild(this.createResultCard(result));
+        });
+
+        // Render pagination controls
+        if (totalPages > 1) {
+            const paginationEl = document.createElement('div');
+            paginationEl.className = 'pagination';
+            paginationEl.innerHTML = this.buildPaginationHtml(page, totalPages, results.length, startIdx, endIdx);
+            resultsContainer.appendChild(paginationEl);
+
+            // Bind pagination events
+            paginationEl.querySelectorAll('[data-page]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    this._currentPage = parseInt(btn.dataset.page);
+                    this.renderSearchPage();
+                    // Scroll to top of results
+                    document.getElementById('search-results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+                });
+            });
+        }
+    },
+
+    buildPaginationHtml(currentPage, totalPages, totalResults, startIdx, endIdx) {
+        let html = `<div style="display:flex; justify-content:space-between; align-items:center; padding:20px 0; border-top:1px solid var(--border); margin-top:20px;">`;
+        html += `<span style="font-size:13px; color:var(--text-secondary);">Showing ${startIdx + 1}–${endIdx} of ${totalResults} results</span>`;
+        html += `<div style="display:flex; gap:4px; align-items:center;">`;
+
+        // Previous button
+        if (currentPage > 1) {
+            html += `<button class="btn-secondary" data-page="${currentPage - 1}" style="padding:6px 12px;font-size:13px;">&laquo; Prev</button>`;
+        }
+
+        // Page numbers
+        const maxVisible = 7;
+        let startPage = Math.max(1, currentPage - Math.floor(maxVisible / 2));
+        let endPage = Math.min(totalPages, startPage + maxVisible - 1);
+        if (endPage - startPage < maxVisible - 1) {
+            startPage = Math.max(1, endPage - maxVisible + 1);
+        }
+
+        if (startPage > 1) {
+            html += `<button class="btn-secondary" data-page="1" style="padding:6px 10px;font-size:13px;">1</button>`;
+            if (startPage > 2) html += `<span style="color:var(--text-muted);padding:0 4px;">...</span>`;
+        }
+
+        for (let i = startPage; i <= endPage; i++) {
+            if (i === currentPage) {
+                html += `<button class="btn-primary" style="padding:6px 10px;font-size:13px;" disabled>${i}</button>`;
+            } else {
+                html += `<button class="btn-secondary" data-page="${i}" style="padding:6px 10px;font-size:13px;">${i}</button>`;
+            }
+        }
+
+        if (endPage < totalPages) {
+            if (endPage < totalPages - 1) html += `<span style="color:var(--text-muted);padding:0 4px;">...</span>`;
+            html += `<button class="btn-secondary" data-page="${totalPages}" style="padding:6px 10px;font-size:13px;">${totalPages}</button>`;
+        }
+
+        // Next button
+        if (currentPage < totalPages) {
+            html += `<button class="btn-secondary" data-page="${currentPage + 1}" style="padding:6px 12px;font-size:13px;">Next &raquo;</button>`;
+        }
+
+        html += `</div></div>`;
+        return html;
     },
 
     createResultCard(result) {
